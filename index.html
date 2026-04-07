@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STATIX DELUXE · ALL FREQUENCIES</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.7/hls.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--p:#ff6600;--pd:#cc4400;--pg:rgba(255,100,0,0.13);--green:#00ff88;--red:#ff3333;--amber:#ffaa00;}
+html,body{width:100%;height:100%;background:#020202;display:flex;align-items:center;justify-content:center;font-family:'Share Tech Mono',monospace;overflow:hidden;user-select:none;}
+.bg{position:fixed;inset:0;background:radial-gradient(ellipse at 35% 65%,rgba(255,50,0,.04),transparent 55%),radial-gradient(ellipse at 70% 30%,rgba(0,30,60,.07),transparent 55%),#020202;}
+.tv{position:relative;z-index:10;width:min(760px,98vw);background:linear-gradient(155deg,#1e1e1e,#0e0e0e 50%,#080808);border-radius:36px 36px 28px 28px;padding:20px 22px 22px;box-shadow:0 0 0 2px #2a2a2a,0 0 0 5px #060606,0 40px 100px rgba(0,0,0,.97),inset 0 1px 0 rgba(255,255,255,.04),inset 0 -2px 8px rgba(0,0,0,.6);}
+.sw{position:relative;aspect-ratio:4/3;background:#000;border-radius:16px;overflow:hidden;box-shadow:inset 0 0 60px #000,0 0 0 3px #080808;}
+#noise{display:block;width:100%;height:100%;image-rendering:pixelated;}
+.scanlines{position:absolute;inset:0;pointer-events:none;z-index:2;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.13) 2px,rgba(0,0,0,.13) 4px);}
+.vignette{position:absolute;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at 50% 50%,transparent 50%,rgba(0,0,0,.5) 80%,rgba(0,0,0,.95) 100%);}
+.bloom{position:absolute;inset:-14px;z-index:-1;border-radius:26px;background:radial-gradient(ellipse,var(--pg),transparent 70%);filter:blur(18px);opacity:0;transition:opacity .5s;}
+.bloom.on{opacity:1;}
+.roll{position:absolute;left:0;right:0;height:2px;z-index:4;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,100,0,.35),transparent);opacity:0;top:0;}
+#audioEl{display:none;}
+
+/* ── layers ── */
+.video-wrap{position:absolute;inset:0;z-index:5;opacity:0;pointer-events:none;transition:opacity .5s;}
+.video-wrap.show{opacity:1;pointer-events:all;}
+.video-wrap iframe,.sdr-wrap iframe{width:100%;height:100%;border:none;}
+.sdr-wrap{position:absolute;inset:0;z-index:5;opacity:0;pointer-events:none;transition:opacity .4s;border-radius:16px;overflow:hidden;}
+.sdr-wrap.show{opacity:1;pointer-events:all;}
+
+/* ══════════════════════════════════════
+   π NUMBERS STATION DECODER SCREEN
+   Real π digits → transmission groups
+   → four live decoder panels on CRT
+══════════════════════════════════════ */
+.pi-screen{
+  position:absolute;inset:0;z-index:6;
+  opacity:0;pointer-events:none;transition:opacity .4s;
+  background:#000;display:flex;flex-direction:column;
+  font-family:'Share Tech Mono',monospace;overflow:hidden;
+}
+.pi-screen.show{opacity:1;}
+
+/* raw stream bar */
+.pi-top{
+  flex-shrink:0;padding:7px 12px 5px;
+  border-bottom:1px solid #0c0c0c;
+  display:flex;align-items:baseline;gap:8px;
+}
+.pi-toplabel{font-size:7px;color:#252525;letter-spacing:.35em;white-space:nowrap;}
+.pi-raw{
+  font-family:'VT323',monospace;font-size:clamp(1rem,3.5vw,1.5rem);
+  color:var(--green);letter-spacing:.28em;flex:1;overflow:hidden;white-space:nowrap;
+  text-shadow:0 0 12px rgba(0,255,136,.3);animation:piflk .09s infinite;
+}
+@keyframes piflk{0%,100%{opacity:1}47%{opacity:.93}}
+.pi-pos{font-size:8px;color:#1a5528;letter-spacing:.15em;white-space:nowrap;}
+
+/* four decoder panels */
+.pi-grid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:1px;background:#0a0a0a;min-height:0;}
+.pip{background:#050505;padding:7px 10px;overflow:hidden;display:flex;flex-direction:column;}
+.pipl{font-size:7px;color:#1e1e1e;letter-spacing:.3em;text-transform:uppercase;margin-bottom:5px;padding-bottom:3px;border-bottom:1px solid #0e0e0e;flex-shrink:0;}
+
+/* panel 1 - groups display */
+.grp-rows{flex:1;display:flex;flex-direction:column;justify-content:center;gap:3px;}
+.grp-line{font-family:'VT323',monospace;font-size:clamp(1rem,3.8vw,1.6rem);color:var(--green);letter-spacing:.35em;line-height:1;text-shadow:0 0 10px rgba(0,255,136,.25);}
+.grp-line.prev{color:#1a4422;font-size:clamp(.7rem,2.5vw,1rem);letter-spacing:.25em;}
+.grp-cursor{display:inline-block;width:10px;height:1em;background:var(--green);animation:blkc .5s step-end infinite;vertical-align:bottom;margin-left:2px;}
+@keyframes blkc{0%,100%{opacity:1}50%{opacity:0}}
+
+/* panel 2 - note→chromatic mapping */
+.note-map{flex:1;display:flex;flex-direction:column;gap:3px;justify-content:center;}
+.note-row{display:flex;align-items:center;gap:4px;}
+.note-digit{font-family:'VT323',monospace;font-size:clamp(.9rem,3vw,1.2rem);color:#1a4422;width:14px;text-align:center;flex-shrink:0;}
+.note-arrow{font-size:8px;color:#111;flex-shrink:0;}
+.note-name{font-family:'VT323',monospace;font-size:clamp(.9rem,3vw,1.2rem);letter-spacing:.1em;flex:1;}
+.note-bar{height:4px;border-radius:1px;background:var(--green);flex:2;transition:width .3s,background .3s;opacity:.7;}
+
+/* panel 3 - freq analysis */
+.freq-bars{display:flex;gap:2px;align-items:flex-end;flex:1;padding-bottom:2px;}
+.fbar-w{display:flex;flex-direction:column;align-items:center;gap:1px;flex:1;}
+.fbar{width:100%;min-height:2px;background:#0a1a0f;border:1px solid #0d2015;border-radius:1px;transition:height .4s,background .3s;}
+.fbar.hot{background:#ff4400;border-color:#cc2200;}
+.fbar.warm{background:#ffaa00;border-color:#cc7700;}
+.fbar.cool{background:#00882e;border-color:#005520;}
+.fdig{font-size:7px;color:#252525;}
+.freq-note{font-size:7px;color:#1a1a1a;letter-spacing:.12em;margin-top:3px;flex-shrink:0;}
+
+/* panel 4 - decode attempt */
+.decode-out{
+  flex:1;font-family:'VT323',monospace;
+  font-size:clamp(.85rem,2.8vw,1.1rem);
+  color:#1e4422;line-height:1.65;letter-spacing:.12em;
+}
+.decode-out .hit{color:var(--amber);}
+.decode-out .crk{color:var(--green);text-shadow:0 0 6px rgba(0,255,136,.4);}
+.decode-tabs{display:flex;gap:3px;margin-bottom:5px;flex-shrink:0;}
+.dtab{font-size:7px;letter-spacing:.12em;color:#222;border:1px solid #111;border-radius:2px;padding:1px 5px;cursor:pointer;background:transparent;font-family:'Share Tech Mono',monospace;transition:all .15s;}
+.dtab.on{color:var(--green);border-color:#1a4422;}
+
+/* bottom status */
+.pi-bot{flex-shrink:0;padding:4px 10px;border-top:1px solid #0c0c0c;display:flex;align-items:center;gap:8px;}
+.pi-bstat{font-size:7px;color:#1a1a1a;letter-spacing:.18em;}
+.pi-bstat b{color:#1e6633;font-weight:normal;}
+.pi-prog{flex:1;height:2px;background:#0a0a0a;border-radius:1px;overflow:hidden;}
+.pi-pfill{height:100%;background:linear-gradient(90deg,#001a0a,var(--green));border-radius:1px;transition:width .5s;}
+.pi-conf{display:flex;gap:1px;align-items:center;}
+.cb{width:5px;height:8px;background:#111;border-radius:1px;transition:background .2s;}
+.cb.on{background:var(--green);}
+.cb.w{background:var(--amber);}
+.cb.r{background:var(--red);}
+
+/* ── OSD ── */
+.notice{position:absolute;inset:0;z-index:9;pointer-events:none;display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px;opacity:0;transition:opacity .3s;}
+.notice.show{opacity:1;}
+.notice-box{font-family:'VT323',monospace;font-size:clamp(.7rem,2vw,.9rem);background:rgba(0,0,0,.85);border:1px solid #333;color:#777;padding:6px 14px;border-radius:3px;letter-spacing:.1em;text-align:center;}
+.osd{position:absolute;inset:0;z-index:7;pointer-events:none;font-family:'VT323',monospace;padding:10px 14px;display:flex;flex-direction:column;justify-content:space-between;}
+.osd-top{display:flex;justify-content:space-between;}
+.osd-bot{display:flex;justify-content:space-between;align-items:flex-end;}
+.osd-f{font-size:clamp(.85rem,2.5vw,1.1rem);color:var(--pd);letter-spacing:.1em;text-shadow:0 0 8px rgba(255,100,0,.4);}
+.osd-c{font-size:clamp(.85rem,2.5vw,1.1rem);color:var(--pd);opacity:.45;}
+.osd-s{font-size:clamp(.65rem,2vw,.9rem);letter-spacing:.12em;}
+.osd-s.lock{color:var(--green);text-shadow:0 0 8px rgba(0,255,136,.5);}
+.osd-s.loading{color:var(--amber);animation:blink .7s infinite;}
+.osd-s.err{color:var(--red);}
+.osd-s.off{color:#333;}
+.osd-band{font-size:clamp(.55rem,1.8vw,.78rem);color:var(--pd);opacity:.55;letter-spacing:.28em;}
+.sc{position:absolute;inset:0;z-index:8;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;opacity:0;transition:opacity .35s;}
+.sc.show{opacity:1;}
+.sc-ch{font-family:'VT323',monospace;font-size:clamp(.65rem,1.8vw,.8rem);color:#555;letter-spacing:.4em;margin-bottom:3px;}
+.sc-freq{font-family:'VT323',monospace;font-size:clamp(2rem,7vw,3.8rem);line-height:1;text-shadow:0 0 28px currentColor,0 0 56px rgba(255,100,0,.2);}
+.sc-name{font-family:'VT323',monospace;font-size:clamp(.9rem,3.5vw,1.5rem);color:#fff;text-shadow:0 0 14px rgba(255,255,255,.25);letter-spacing:.2em;margin-top:4px;}
+.sc-desc{font-family:'Share Tech Mono',monospace;font-size:clamp(.42rem,1.3vw,.58rem);color:#444;letter-spacing:.25em;text-transform:uppercase;margin-top:6px;max-width:80%;line-height:1.5;}
+.sc-tag{font-family:'VT323',monospace;font-size:clamp(.58rem,1.7vw,.75rem);padding:2px 9px;border-radius:2px;margin-top:8px;letter-spacing:.18em;text-transform:uppercase;}
+
+/* ── BAND TABS / TUNER / CONTROLS ── */
+.btabs{display:flex;gap:3px;margin-top:11px;background:#060606;border-radius:8px;padding:3px;border:1px solid #181818;}
+.btab{flex:1;text-align:center;font-family:'VT323',monospace;font-size:clamp(.62rem,1.9vw,.85rem);color:#2e2e2e;background:transparent;border:1px solid transparent;border-radius:4px;padding:4px 2px;cursor:pointer;letter-spacing:.08em;transition:all .2s;white-space:nowrap;}
+.btab:hover{color:#555;border-color:#252525;}
+.btab.active{color:var(--p);border-color:var(--pd);background:rgba(255,100,0,.06);box-shadow:0 0 8px rgba(255,100,0,.1);}
+.tuner-row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;margin-top:8px;}
+.tuner{position:relative;height:32px;background:#060606;border:1px solid #181818;border-radius:5px;overflow:hidden;cursor:pointer;}
+.tuner-ticks{position:absolute;inset:0;display:flex;align-items:flex-end;padding-bottom:3px;pointer-events:none;}
+.tick{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;}
+.tick-mark{width:1px;background:#1a1a1a;}
+.tick-mark.maj{background:#2a2a2a;}
+.tick-lbl{font-family:'VT323',monospace;font-size:.58rem;color:#1e1e1e;}
+.sdot{position:absolute;top:4px;width:6px;height:6px;border-radius:50%;transform:translateX(-50%);cursor:pointer;border:1px solid rgba(0,0,0,.5);transition:all .25s;}
+.sdot:hover{transform:translateX(-50%) scale(1.5);}
+.needle{position:absolute;top:0;bottom:0;width:2px;transform:translateX(-50%);pointer-events:none;box-shadow:0 0 6px currentColor;transition:left .05s;}
+.needle::after{content:'';position:absolute;bottom:-1px;left:50%;transform:translateX(-50%);border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid currentColor;}
+.ctrl-row{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap;}
+.cbtn{font-family:'VT323',monospace;font-size:.88rem;letter-spacing:.12em;color:#3a3a3a;background:linear-gradient(145deg,#141414,#0a0a0a);border:1px solid #1e1e1e;border-radius:4px;padding:4px 10px;cursor:pointer;transition:all .15s;box-shadow:0 2px 5px rgba(0,0,0,.5);white-space:nowrap;}
+.cbtn:hover{color:var(--p);border-color:#2a2a2a;}
+.cbtn:active{transform:translateY(1px);}
+.cbtn.scanning{color:var(--p);border-color:var(--pd);animation:blink .6s infinite;}
+.cbtn.muted{color:var(--amber);border-color:#cc8800;}
+.pills{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0;padding-bottom:2px;scrollbar-width:none;}
+.pills::-webkit-scrollbar{display:none;}
+.pill{font-family:'VT323',monospace;font-size:.75rem;color:#252525;background:#0a0a0a;border:1px solid #181818;border-radius:3px;padding:2px 7px;cursor:pointer;letter-spacing:.05em;white-space:nowrap;transition:all .15s;flex-shrink:0;}
+.pill:hover{color:#555;border-color:#2a2a2a;}
+.pill.tuned{color:var(--p);border-color:var(--pd);box-shadow:0 0 5px rgba(255,100,0,.15);}
+.smeter{display:flex;gap:2px;align-items:flex-end;flex-shrink:0;}
+.sbar{width:4px;border-radius:1px;background:#0e0e0e;border:1px solid #191919;transition:all .12s;}
+.power{width:20px;height:20px;border-radius:50%;flex-shrink:0;background:radial-gradient(circle at 40% 35%,#1e1e1e,#080808);border:2px solid #222;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.7);position:relative;transition:all .2s;}
+.power.on{border-color:#00aa44;box-shadow:0 0 10px rgba(0,200,80,.3),0 2px 8px rgba(0,0,0,.7);}
+.power::after{content:'';position:absolute;top:50%;left:50%;width:7px;height:7px;border-radius:50%;background:#111;transform:translate(-50%,-50%);transition:background .2s;}
+.power.on::after{background:#00ff66;box-shadow:0 0 5px #00ff66;}
+.dial{width:34px;height:34px;border-radius:50%;flex-shrink:0;background:radial-gradient(circle at 35% 30%,#2a2a2a,#0c0c0c);border:2px solid #1a1a1a;cursor:ns-resize;position:relative;box-shadow:0 3px 10px rgba(0,0,0,.8);}
+.dial::after{content:'';position:absolute;top:4px;left:50%;width:2px;height:9px;background:#444;transform:translateX(-50%);border-radius:1px;}
+.brand-row{display:flex;justify-content:space-between;align-items:center;margin-top:10px;}
+.brand{font-family:'VT323',monospace;font-size:.85rem;color:#1a1a1a;letter-spacing:.5em;}
+.grille{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:4px;background:#080808;border-radius:5px;border:1px solid #131313;}
+.gh{width:3px;height:3px;border-radius:50%;background:#131313;}
+@keyframes crt-on{0%{transform:scaleY(.004) scaleX(.5);filter:brightness(5);}25%{transform:scaleY(.004) scaleX(1);}65%{transform:scaleY(1);filter:brightness(1.8);}100%{transform:scaleY(1);filter:brightness(1);}}
+.sw.powering{animation:crt-on .6s ease-out forwards;transform-origin:center;}
+.sw.off canvas,.sw.off .osd,.sw.off .sc{visibility:hidden;}
+.sw.off .bloom{opacity:0!important;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+.toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#0e0e0e;border:1px solid #2a2a2a;color:#666;font-family:'Share Tech Mono',monospace;font-size:.62rem;letter-spacing:.1em;padding:6px 14px;border-radius:3px;opacity:0;transition:opacity .3s;z-index:200;white-space:nowrap;pointer-events:none;}
+.toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<audio id="audioEl" crossorigin="anonymous"></audio>
+<div class="toast" id="toast"></div>
+<div class="tv">
+  <div class="sw off" id="screen">
+    <canvas id="noise"></canvas>
+    <div class="scanlines"></div><div class="vignette"></div>
+    <div class="bloom" id="bloom"></div><div class="roll" id="roll"></div>
+
+    <!-- VIDEO -->
+    <div class="video-wrap" id="vidWrap"><iframe id="vidFrame" allow="autoplay" src="about:blank"></iframe></div>
+    <!-- SDR -->
+    <div class="sdr-wrap" id="sdrWrap"><iframe id="sdrFrame" src="about:blank" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock"></iframe></div>
+
+    <!-- ════════════════════════════════
+         π NUMBERS STATION DECODER
+         Real π digits, live on the CRT
+    ════════════════════════════════ -->
+    <div class="pi-screen" id="piScreen">
+
+      <!-- raw stream -->
+      <div class="pi-top">
+        <span class="pi-toplabel">π INTERCEPT ·</span>
+        <span class="pi-raw" id="piRaw">3 14159 26535 89793</span>
+        <span class="pi-pos" id="piPos">π[0000]</span>
+      </div>
+
+      <!-- four panels -->
+      <div class="pi-grid">
+
+        <!-- PANEL 1: transmission groups -->
+        <div class="pip">
+          <div class="pipl">transmission groups · 5-digit</div>
+          <div class="grp-rows">
+            <div class="grp-line prev" id="grpPrev">— — — —</div>
+            <div class="grp-line" id="grpCur">— — — —<span class="grp-cursor"></span></div>
+          </div>
+        </div>
+
+        <!-- PANEL 2: digit→note chromatic map (mirrors the pi synth) -->
+        <div class="pip">
+          <div class="pipl">chromatic decode · π digit → note</div>
+          <div class="note-map" id="noteMap"></div>
+        </div>
+
+        <!-- PANEL 3: digit frequency analysis -->
+        <div class="pip">
+          <div class="pipl">digit frequency · running bias</div>
+          <div class="freq-bars" id="freqBars"></div>
+          <div class="freq-note" id="freqNote">ANALYZING...</div>
+        </div>
+
+        <!-- PANEL 4: cipher decode -->
+        <div class="pip">
+          <div class="pipl">cipher analysis</div>
+          <div class="decode-tabs">
+            <div class="dtab on" data-tab="xor">XOR</div>
+            <div class="dtab" data-tab="otp">OTP</div>
+            <div class="dtab" data-tab="baudot">BAUDOT</div>
+            <div class="dtab" data-tab="mod">MOD26</div>
+          </div>
+          <div class="decode-out" id="decodeOut">AWAITING SIGNAL...</div>
+        </div>
+
+      </div>
+
+      <!-- status bar -->
+      <div class="pi-bot">
+        <div class="pi-bstat">DIGITS: <b id="piDigitCount">0</b></div>
+        <div class="pi-bstat">ENTROPY: <b id="piEntropy">---</b></div>
+        <div class="pi-prog"><div class="pi-pfill" id="piPfill"></div></div>
+        <div class="pi-bstat">CONFIDENCE</div>
+        <div class="pi-conf" id="piConf"></div>
+      </div>
+    </div>
+
+    <!-- NOTICE -->
+    <div class="notice" id="notice"><div class="notice-box" id="noticeBox"></div></div>
+
+    <div class="osd">
+      <div class="osd-top"><span class="osd-f" id="osdF">--- MHz</span><span class="osd-c" id="osdC">--:--</span></div>
+      <div class="osd-bot"><span class="osd-s off" id="osdS">STANDBY</span><span class="osd-band" id="osdB"></span></div>
+    </div>
+
+    <div class="sc" id="sc">
+      <div class="sc-ch" id="scCh">CH --</div>
+      <div class="sc-freq" id="scF" style="color:var(--p)">--.-</div>
+      <div class="sc-name" id="scN">NO SIGNAL</div>
+      <div class="sc-desc" id="scD"></div>
+      <div class="sc-tag" id="scT"></div>
+    </div>
+  </div>
+
+  <!-- BAND TABS -->
+  <div class="btabs" id="btabs">
+    <div class="btab active" data-band="ALL">ALL FREQ</div>
+    <div class="btab" data-band="HORROR">🎃 HORROR</div>
+    <div class="btab" data-band="HAM">📡 HAM</div>
+    <div class="btab" data-band="WEATHER">🌩 WX</div>
+    <div class="btab" data-band="SCANNER">🚨 SCAN</div>
+    <div class="btab" data-band="WEIRD">👁 WEIRD</div>
+    <div class="btab" data-band="FILM">🎥 FILM</div>
+  </div>
+
+  <div class="tuner-row">
+    <div class="power on" id="powerBtn"></div>
+    <div class="tuner" id="tuner">
+      <div class="tuner-ticks" id="ticks"></div>
+      <div class="needle" id="needle" style="color:var(--p)"></div>
+    </div>
+    <div class="dial" id="dialVol" title="Drag to adjust volume"></div>
+  </div>
+
+  <div class="ctrl-row">
+    <div class="cbtn scanning" id="scanBtn">⟳ SCAN</div>
+    <div class="cbtn" id="muteBtn">♪ MUTE</div>
+    <div class="pills" id="pills"></div>
+    <div class="smeter" id="smeter"></div>
+  </div>
+
+  <div class="brand-row">
+    <div class="grille" id="g1"></div>
+    <div class="brand">STATIX · DELUXE · ALL FREQUENCIES</div>
+    <div class="grille" id="g2"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  π — 500 digits of the real thing
+// ═══════════════════════════════════════════════
+const PI_DIGITS = '31415926535897932384626433832795028841971693993751058209749445923078164062862089986280348253421170679821480865132823066470938446095505822317253594081284811174502841027019385211055596446229489549303819644288109756659334461284756482337867831652712019091456485669234603486104543266482133936072602491412737245870066063155881748815209209628292540917153643678925903600113305305488204665213841469519415116094330572703657595919530921861173819326117931051185480744623799627495673518857527248912279381830119491';
+
+// chromatic mapping matching the pi synth (digit 0-9 → note name)
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A'];
+const NOTE_COLORS = ['#ff4444','#ff6600','#ffaa00','#ccff00','#00ff88','#00ffcc','#00aaff','#4488ff','#aa44ff','#ff44cc'];
+
+// ═══════════════════════════════════════════════
+//  CHANNEL MANIFEST
+// ═══════════════════════════════════════════════
+const CH = [
+  {band:'HORROR',freq:87.9, name:'DARK ZONE',       desc:'SomaFM · Gothic industrial · Live HLS',            type:'hls',url:'https://hls.somafm.com/hls/darkzone/128k/program.m3u8',       color:'#bb00ff',tag:'🎃 LIVE',tagStyle:'color:#bb00ff;border:1px solid #660099'},
+  {band:'HORROR',freq:90.5, name:'THE TRIP',          desc:'SomaFM · Psychedelic electronic · Live HLS',       type:'hls',url:'https://hls.somafm.com/hls/thetrip/128k/program.m3u8',        color:'#ff2288',tag:'🎃 LIVE',tagStyle:'color:#ff2288;border:1px solid #aa0055'},
+  {band:'HORROR',freq:93.1, name:'DEF CON RADIO',    desc:'SomaFM · Underground hacker electronic · Live HLS',type:'hls',url:'https://hls.somafm.com/hls/defcon/128k/program.m3u8',         color:'#ff5500',tag:'🔴 LIVE',tagStyle:'color:#ff5500;border:1px solid #aa2200'},
+  {band:'HORROR',freq:95.7, name:'DIGITALIS',         desc:'SomaFM · Connecting techno dots · Live HLS',       type:'hls',url:'https://hls.somafm.com/hls/digitalis/128k/program.m3u8',     color:'#cc44ff',tag:'🎃 LIVE',tagStyle:'color:#cc44ff;border:1px solid #882299'},
+  {band:'HAM',freq:7.2,    name:'WebSDR · GLOBAL',   desc:'websdr.org · Hundreds of HF ham receivers worldwide', type:'sdr',url:'http://www.websdr.org/',                              color:'#44aaff',tag:'📡 WEBSDR',tagStyle:'color:#44aaff;border:1px solid #0066cc',notice:'Ham SDR — tune the waterfall inside the screen'},
+  {band:'HAM',freq:14.2,   name:'KiwiSDR · GLOBAL',  desc:'rx.kiwisdr.com · World map of live KiwiSDR receivers',type:'sdr',url:'http://rx.kiwisdr.com/',                             color:'#44aaff',tag:'📡 KIWISDR',tagStyle:'color:#44aaff;border:1px solid #0066cc',notice:'Click any receiver node on the map to tune'},
+  {band:'HAM',freq:21.3,   name:'SDR · MAP',          desc:'rx-tx.info · Global SDR map · KiwiSDR WebSDR nodes',  type:'sdr',url:'https://rx-tx.info/map-sdr-points',                  color:'#44aaff',tag:'📡 MAP',tagStyle:'color:#44aaff;border:1px solid #0066cc',notice:'Click any dot on the map to open a live receiver'},
+  {band:'WEATHER',freq:162.4,name:'DRONE ZONE WX',   desc:'SomaFM Drone Zone · Atmospheric synth · Live HLS', type:'hls',url:'https://hls.somafm.com/hls/dronezone/128k/program.m3u8',   color:'#00ffcc',tag:'🌩 AMBIENT',tagStyle:'color:#00ffcc;border:1px solid #009977'},
+  {band:'WEATHER',freq:162.5,name:'GROOVE SALAD WX', desc:'SomaFM Groove Salad · Ambient downtempo · Live HLS',type:'hls',url:'https://hls.somafm.com/hls/groovesalad/128k/program.m3u8', color:'#00ddaa',tag:'🌩 AMBIENT',tagStyle:'color:#00ddaa;border:1px solid #008866'},
+  {band:'WEATHER',freq:162.55,name:'SPACE STATION',  desc:'SomaFM · Deep ambient from orbit · Live HLS',      type:'hls',url:'https://hls.somafm.com/hls/spacestation/128k/program.m3u8', color:'#44ffbb',tag:'🛸 ORBITAL',tagStyle:'color:#44ffbb;border:1px solid #009955'},
+  {band:'SCANNER',freq:154.0,name:'ILL STREET',      desc:'SomaFM Illinois Street Lounge · Scanner band · Live',type:'hls',url:'https://hls.somafm.com/hls/illstreet/128k/program.m3u8',  color:'#ff2222',tag:'🚨 SCANNER',tagStyle:'color:#ff2222;border:1px solid #aa0000'},
+  {band:'SCANNER',freq:155.3,name:'METAL DETECTOR',  desc:'SomaFM Metal · Heavy frequencies · Live HLS',      type:'hls',url:'https://hls.somafm.com/hls/metal/128k/program.m3u8',       color:'#ff4400',tag:'🚨 SCANNER',tagStyle:'color:#ff4400;border:1px solid #aa2200'},
+  {band:'SCANNER',freq:156.8,name:'SECRET AGENT',    desc:'SomaFM · Spy music for covert ops · Live HLS',     type:'hls',url:'https://hls.somafm.com/hls/secretagent/128k/program.m3u8',  color:'#ff6600',tag:'🚨 SCANNER',tagStyle:'color:#ff6600;border:1px solid #aa3300'},
+  // ── THE NUMBERS STATION: real π digits, live decoder on screen ──
+  {band:'WEIRD',freq:4.625, name:'UVB-76 · π SIGNAL', desc:'4625 kHz · π digits as transmission · Live cipher decode', type:'pi', color:'#00ff88',tag:'🔢 π NUMBERS',tagStyle:'color:#00ff88;border:1px solid #00aa44'},
+  {band:'WEIRD',freq:9.0,   name:'FLUID',             desc:'SomaFM Fluid · Sensuous and mellow · Live HLS',   type:'hls',url:'https://hls.somafm.com/hls/fluid/128k/program.m3u8',        color:'#8844ff',tag:'🌊 DEEP',tagStyle:'color:#8844ff;border:1px solid #441199'},
+  {band:'WEIRD',freq:11.0,  name:'SUBURBS OF GOA',    desc:'SomaFM · Psychedelic trance · Live HLS',          type:'hls',url:'https://hls.somafm.com/hls/suburbsofgoa/128k/program.m3u8',  color:'#ff88ff',tag:'🕉 TRANCE',tagStyle:'color:#ff88ff;border:1px solid #994499'},
+  {band:'FILM',freq:200.0,name:'NIGHT OF LIVING DEAD',desc:'Romero 1968 · Full film · Public domain',          type:'video',ytId:'anD4VBNtcrc',color:'#cccc00',tag:'🎥 FULL FILM',tagStyle:'color:#cccc00;border:1px solid #888800',notice:'▶ Press play in the YouTube player'},
+  {band:'FILM',freq:201.5,name:'NOSFERATU',           desc:'Murnau 1922 · Silent horror · Public domain',       type:'video',ytId:'LiyUFNNzpW0',color:'#cccc00',tag:'🎥 FULL FILM',tagStyle:'color:#cccc00;border:1px solid #888800',notice:'▶ Press play in the YouTube player'},
+  {band:'FILM',freq:203.0,name:'PHANTOM OF THE OPERA',desc:'Lon Chaney 1925 · Silent horror · Public domain',  type:'video',ytId:'pJJH7-hl3bc',color:'#cccc00',tag:'🎥 FULL FILM',tagStyle:'color:#cccc00;border:1px solid #888800',notice:'▶ Press play in the YouTube player'},
+  {band:'FILM',freq:204.5,name:'THE BLOB',            desc:'Steve McQueen 1958 · Sci-fi horror · Public domain',type:'video',ytId:'HQnlhkEcDYs',color:'#cccc00',tag:'🎥 FULL FILM',tagStyle:'color:#cccc00;border:1px solid #888800',notice:'▶ Press play in the YouTube player'},
+  {band:'FILM',freq:206.0,name:'PLAN 9',              desc:'Ed Wood 1957 · Cult sci-fi · Public domain',        type:'video',ytId:'1CnZHXBnrh8',color:'#cccc00',tag:'🎥 FULL FILM',tagStyle:'color:#cccc00;border:1px solid #888800',notice:'▶ Press play in the YouTube player'},
+  {band:'FILM',freq:207.5,name:'CARNIVAL OF SOULS',  desc:'Herk Harvey 1962 · Cult horror · Public domain',    type:'video',ytId:'5_Pmq7R6QL4',color:'#cccc00',tag:'🎥 FULL FILM',tagStyle:'color:#cccc00;border:1px solid #888800',notice:'▶ Press play in the YouTube player'},
+  {band:'ALL',freq:98.5,  name:'INDIE POP',           desc:'SomaFM · Indie pop live HLS',                      type:'hls',url:'https://hls.somafm.com/hls/indiepop/128k/program.m3u8',    color:'#ff88cc',tag:'♪ LIVE',tagStyle:'color:#ff88cc;border:1px solid #aa4488'},
+  {band:'ALL',freq:101.1, name:'LUSH',                desc:'SomaFM · Sensuous chillout · Live HLS',             type:'hls',url:'https://hls.somafm.com/hls/lush/128k/program.m3u8',        color:'#ffaaff',tag:'♪ LIVE',tagStyle:'color:#ffaaff;border:1px solid #aa55aa'},
+];
+CH.sort((a,b)=>a.freq-b.freq);
+
+const FMIN=1,FMAX=210;
+let activeBand='ALL',visible=[...CH];
+const canvas=document.getElementById('noise'),ctx2=canvas.getContext('2d',{alpha:false});
+const screen=document.getElementById('screen'),bloom=document.getElementById('bloom'),roll=document.getElementById('roll');
+const osdF=document.getElementById('osdF'),osdC=document.getElementById('osdC'),osdS=document.getElementById('osdS'),osdB=document.getElementById('osdB');
+const sc=document.getElementById('sc'),scCh=document.getElementById('scCh'),scFreqEl=document.getElementById('scF'),scName=document.getElementById('scN'),scDesc=document.getElementById('scD'),scTag=document.getElementById('scT');
+const powerBtn=document.getElementById('powerBtn'),scanBtn=document.getElementById('scanBtn'),muteBtn=document.getElementById('muteBtn');
+const needle=document.getElementById('needle'),tuner=document.getElementById('tuner'),pills=document.getElementById('pills'),smeter=document.getElementById('smeter');
+const vidWrap=document.getElementById('vidWrap'),vidFrame=document.getElementById('vidFrame');
+const sdrWrap=document.getElementById('sdrWrap'),sdrFrame=document.getElementById('sdrFrame');
+const piScreen=document.getElementById('piScreen');
+const notice=document.getElementById('notice'),noticeBox=document.getElementById('noticeBox');
+const audioEl=document.getElementById('audioEl'),toast=document.getElementById('toast');
+
+let isOn=true,scanning=true,muted=false,freq=FMIN,sig=0,tSig=0,vol=0.7;
+let locked=null,frameId=null,rollY=0,scanDir=1;
+let hlsObj=null,lockT=null;
+let audioCtx=null,gainNode=null,noiseGain=null;
+
+// π state
+let piPos=0;
+let piDigitFreq=new Array(10).fill(0);
+let piTotalDigits=0;
+let piConfidence=0;
+let piInterval=null;
+let piDecodeTab='xor';
+let piBeepInterval=null;
+
+// ── grilles ──
+['g1','g2'].forEach(id=>{const g=document.getElementById(id);for(let i=0;i<32;i++){const d=document.createElement('div');d.className='gh';g.appendChild(d);}});
+
+// ── signal meter ──
+for(let i=0;i<7;i++){const b=document.createElement('div');b.className='sbar';b.style.cssText=`height:${8+i*4}px;width:4px;`;smeter.appendChild(b);}
+function updMeter(s){smeter.querySelectorAll('.sbar').forEach((b,i)=>{const on=s>(i/7)*.88,col=i<3?'#00ff88':i<5?'#ffaa00':'#ff2222';b.style.background=on?col:'#0e0e0e';b.style.boxShadow=on?`0 0 4px ${col}`:'none';b.style.borderColor=on?col.replace('ff','88'):'#191919';});}
+
+// ── confidence blocks ──
+const piConfEl=document.getElementById('piConf');
+for(let i=0;i<12;i++){const b=document.createElement('div');b.className='cb';b.id='cb'+i;piConfEl.appendChild(b);}
+function updConf(v){piConfidence=Math.min(100,Math.max(0,v));const lit=Math.floor((piConfidence/100)*12);for(let i=0;i<12;i++){const b=document.getElementById('cb'+i);b.className='cb'+(i<lit?(i>9?' r':i>6?' w':' on'):'');}}
+
+// ── freq bars init ──
+const freqBarsEl=document.getElementById('freqBars');
+for(let i=0;i<10;i++){const w=document.createElement('div');w.className='fbar-w';const b=document.createElement('div');b.className='fbar';b.id='pfb'+i;b.style.height='2px';const l=document.createElement('div');l.className='fdig';l.textContent=i;w.appendChild(b);w.appendChild(l);freqBarsEl.appendChild(w);}
+function updFreqBars(){const max=Math.max(...piDigitFreq,1);piDigitFreq.forEach((v,i)=>{const b=document.getElementById('pfb'+i);const h=Math.max(2,(v/max)*40);b.style.height=h+'px';b.className='fbar '+(v/max>.75?'hot':v/max>.45?'warm':'cool');});const top=[...piDigitFreq].map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v)[0];document.getElementById('freqNote').textContent=`DIGIT ${top.i} DOMINANT · ${((top.v/Math.max(piTotalDigits,1))*100).toFixed(1)}% · π IS NORMAL`;}
+
+// ── note map init ──
+const noteMapEl=document.getElementById('noteMap');
+function buildNoteMap(digits){
+  noteMapEl.innerHTML='';
+  digits.slice(0,6).forEach(d=>{
+    const row=document.createElement('div');row.className='note-row';
+    const dEl=document.createElement('div');dEl.className='note-digit';dEl.textContent=d;
+    const arr=document.createElement('div');arr.className='note-arrow';arr.textContent='→';
+    const nEl=document.createElement('div');nEl.className='note-name';nEl.textContent=NOTE_NAMES[d];nEl.style.color=NOTE_COLORS[d];
+    const bar=document.createElement('div');bar.className='note-bar';bar.style.cssText=`width:${(d+1)*9}%;background:${NOTE_COLORS[d]};`;
+    row.appendChild(dEl);row.appendChild(arr);row.appendChild(nEl);row.appendChild(bar);
+    noteMapEl.appendChild(row);
+  });
+}
+
+// ── cipher decoders ──
+const DECODERS={
+  xor:(digits)=>{
+    const key=0b10110;const res=digits.map(d=>((d^key)%10));
+    const anomaly=res.filter(v=>v===0||v===7).length>1;
+    return `STREAM: ${digits.join('')}\nXOR MASK: <span class="hit">10110</span>\nOUTPUT: <span class="${anomaly?'crk':'hit'}">${res.join('')}</span>\n${anomaly?'⚑ ZERO-SEVEN DETECTED':'· ENTROPY NOMINAL'}`;
+  },
+  otp:(digits)=>{
+    const key=PI_DIGITS.slice(piPos+1,piPos+6).split('').map(Number);
+    const dec=digits.map((d,i)=>((d-key[i%key.length]+10)%10));
+    const isHit=dec.join('').includes('00')||dec.join('').includes('11');
+    return `KEY[π+1]: <span class="hit">${key.join('')}</span>\nCIPHER: ${digits.join('')}\nOUTPUT: <span class="${isHit?'crk':'hit'}">${dec.join('')}</span>\n${isHit?'⚑ PATTERN MATCH':'· ROTATING KEY'}`;
+  },
+  baudot:(digits)=>{
+    const chars=digits.map(d=>String.fromCharCode(65+(d*3+7)%26));
+    const word=chars.join('');
+    return `5-BIT: ${digits.join('')}\nCHARS: <span class="hit">${word}</span>\nSHIFT: ITA2\n· π NEVER REPEATS → UNCRACKABLE`;
+  },
+  mod26:(digits)=>{
+    const val=parseInt(digits.join(''))%26;
+    const letter=String.fromCharCode(65+val);
+    const caesar=digits.map(d=>String.fromCharCode(65+(d*2+3)%26)).join('');
+    return `MOD 26: ${digits.join('')} → <span class="hit">${val}</span>\nLETTER: <span class="crk">${letter}</span>\nCAESAR: <span class="hit">${caesar}</span>\n· TRANSCENDENTAL = INFINITE KEY`;
+  }
+};
+
+document.querySelectorAll('.dtab').forEach(t=>{
+  t.addEventListener('click',()=>{
+    document.querySelectorAll('.dtab').forEach(x=>x.classList.remove('on'));
+    t.classList.add('on');piDecodeTab=t.dataset.tab;
+    runDecode();
+  });
+});
+
+function runDecode(){
+  const digits=PI_DIGITS.slice(Math.max(0,piPos-5),piPos).split('').map(Number);
+  if(!digits.length)return;
+  const fn=DECODERS[piDecodeTab];
+  document.getElementById('decodeOut').innerHTML=fn(digits).replace(/\n/g,'<br>');
+}
+
+// ── π transmission tick ──
+function piTick(){
+  if(piPos>=PI_DIGITS.length)piPos=0;
+
+  // advance 5 digits = one group
+  const group1=PI_DIGITS.slice(piPos,piPos+5);
+  const group2=PI_DIGITS.slice(piPos+5,piPos+10);
+  const prevGroup=PI_DIGITS.slice(Math.max(0,piPos-10),piPos);
+
+  // raw stream display — show current window
+  const rawWindow=PI_DIGITS.slice(piPos,piPos+18);
+  document.getElementById('piRaw').textContent=rawWindow.replace(/(.{5})/g,'$1 ').trim();
+  document.getElementById('piPos').textContent=`π[${String(piPos).padStart(4,'0')}]`;
+
+  // groups
+  document.getElementById('grpPrev').textContent=prevGroup.replace(/(.{5})/g,'$1 ').trim()||'— — — —';
+  document.getElementById('grpCur').innerHTML=`${group1} ${group2}<span class="grp-cursor"></span>`;
+
+  // accumulate freq stats
+  group1.split('').forEach(d=>{piDigitFreq[parseInt(d)]++;piTotalDigits++;});
+  group2.split('').forEach(d=>{piDigitFreq[parseInt(d)]++;piTotalDigits++;});
+
+  // entropy
+  const total=piTotalDigits||1;
+  const ent=-piDigitFreq.reduce((s,v)=>{const p=v/total;return s+(p>0?p*Math.log2(p):0);},0);
+  document.getElementById('piEntropy').textContent=ent.toFixed(3)+' bits';
+  document.getElementById('piDigitCount').textContent=piTotalDigits;
+
+  // progress (cycles through π)
+  document.getElementById('piPfill').style.width=((piPos/PI_DIGITS.length)*100).toFixed(1)+'%';
+
+  // note map — show digits we just played
+  const currentDigits=group1.split('').map(Number);
+  buildNoteMap(currentDigits);
+
+  // freq bars
+  updFreqBars();
+
+  // cipher
+  runDecode();
+
+  // confidence grows slowly — π never fully reveals itself
+  updConf(piConfidence+Math.random()*1.5-0.2);
+
+  piPos+=10;
+
+  // synthesize the buzzer tone
+  piBeep();
+}
+
+function piBeep(){
+  if(!audioCtx||muted)return;
+  // low frequency buzz like UVB-76
+  const o=audioCtx.createOscillator();const g=audioCtx.createGain();
+  o.connect(g);g.connect(gainNode);
+  o.frequency.value=50;o.type='sawtooth';
+  g.gain.setValueAtTime(0.06,audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.4);
+  o.start();o.stop(audioCtx.currentTime+0.4);
+  // plus a higher sine at the note frequency
+  const d=parseInt(PI_DIGITS[piPos%PI_DIGITS.length])||0;
+  const noteFreqs=[261.6,277.2,293.7,311.1,329.6,349.2,370.0,392.0,415.3,440.0]; // C to A chromatic
+  const o2=audioCtx.createOscillator();const g2=audioCtx.createGain();
+  o2.connect(g2);g2.connect(gainNode);
+  o2.type='sine';o2.frequency.value=noteFreqs[d];
+  g2.gain.setValueAtTime(0.04,audioCtx.currentTime+0.05);
+  g2.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.5);
+  o2.start(audioCtx.currentTime+0.05);o2.stop(audioCtx.currentTime+0.5);
+}
+
+function startPi(){
+  piScreen.classList.add('show');
+  setStatus('lock','◉ SIGNAL LOCK · π');
+  if(noiseGain&&audioCtx)noiseGain.gain.setTargetAtTime(0.02,audioCtx.currentTime,0.5);
+  clearInterval(piInterval);
+  piTick(); // immediate first tick
+  piInterval=setInterval(piTick,2200);
+}
+
+function stopPi(){
+  piScreen.classList.remove('show');
+  clearInterval(piInterval);piInterval=null;
+  if(noiseGain&&audioCtx)noiseGain.gain.setTargetAtTime(0.06,audioCtx.currentTime,0.3);
+}
+
+// ── resize ──
+function resize(){const r=canvas.getBoundingClientRect();canvas.width=Math.floor(r.width);canvas.height=Math.floor(r.height);}
+resize();window.addEventListener('resize',resize);
+
+// ── band tabs ──
+document.getElementById('btabs').querySelectorAll('.btab').forEach(t=>{
+  t.addEventListener('click',()=>{document.querySelectorAll('.btab').forEach(x=>x.classList.remove('active'));t.classList.add('active');activeBand=t.dataset.band;buildTuner();buildPills();});
+});
+function getVis(){return activeBand==='ALL'?CH:CH.filter(c=>c.band===activeBand);}
+const f2p=f=>((f-FMIN)/(FMAX-FMIN))*100;
+const p2f=p=>FMIN+(p/100)*(FMAX-FMIN);
+
+function buildTuner(){
+  visible=getVis();const ticks=document.getElementById('ticks');ticks.innerHTML='';
+  tuner.querySelectorAll('.sdot').forEach(d=>d.remove());
+  for(let i=0;i<=20;i++){const f=FMIN+i*(FMAX-FMIN)/20,maj=(i%5===0),t=document.createElement('div');t.className='tick';t.innerHTML=`<div class="tick-lbl" style="opacity:${maj?.55:0}">${maj?Math.round(f):''}</div><div class="tick-mark ${maj?'maj':''}" style="height:${maj?10:5}px"></div>`;ticks.appendChild(t);}
+  visible.forEach(ch=>{const d=document.createElement('div');d.className='sdot';d.style.cssText=`left:${f2p(ch.freq)}%;background:${ch.color};box-shadow:0 0 5px ${ch.color};border-color:${ch.color}88;`;d.title=`${ch.freq} · ${ch.name}`;d.addEventListener('click',e=>{e.stopPropagation();if(!isOn)return;stopScan();directTune(ch);});tuner.appendChild(d);});
+}
+function buildPills(){visible=getVis();pills.innerHTML='';visible.forEach(ch=>{const p=document.createElement('div');p.className='pill';p.textContent=ch.name.substring(0,13);p.title=`${ch.freq} · ${ch.name}`;p.addEventListener('click',()=>{if(!isOn)return;stopScan();directTune(ch);});pills.appendChild(p);});}
+buildTuner();buildPills();
+
+function chanAt(f){const pool=activeBand==='ALL'?CH:CH.filter(c=>c.band===activeBand),win=1.2+(f>100?2:0);for(const ch of pool){const d=Math.abs(ch.freq-f);if(d<win)return{ch,str:1-d/win};}return null;}
+
+// ── audio ──
+function initAudio(){
+  if(audioCtx)return;
+  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  gainNode=audioCtx.createGain();gainNode.gain.value=muted?0:vol;gainNode.connect(audioCtx.destination);
+  const len=audioCtx.sampleRate*3,buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+  const ns=audioCtx.createBufferSource();ns.buffer=buf;ns.loop=true;
+  noiseGain=audioCtx.createGain();noiseGain.gain.value=.06;
+  ns.connect(noiseGain);noiseGain.connect(gainNode);ns.start();
+}
+
+function stopHLS(){if(hlsObj){hlsObj.destroy();hlsObj=null;}audioEl.pause();audioEl.src='';}
+
+function stopAllMedia(){
+  stopHLS();stopPi();
+  vidWrap.classList.remove('show');vidFrame.src='about:blank';
+  sdrWrap.classList.remove('show');sdrFrame.src='about:blank';
+  notice.classList.remove('show');
+  if(noiseGain&&audioCtx)noiseGain.gain.setTargetAtTime(.06,audioCtx.currentTime,.3);
+}
+
+function playHLS(ch){
+  initAudio();if(audioCtx.state==='suspended')audioCtx.resume();
+  stopAllMedia();setStatus('loading','◌ CONNECTING...');
+  if(Hls.isSupported()){
+    hlsObj=new Hls({enableWorker:false,lowLatencyMode:false,backBufferLength:30,maxBufferLength:20});
+    hlsObj.loadSource(ch.url);hlsObj.attachMedia(audioEl);
+    hlsObj.on(Hls.Events.MANIFEST_PARSED,()=>{
+      audioEl.volume=1;
+      audioEl.play().then(()=>{
+        try{const src=audioCtx.createMediaElementSource(audioEl);src.connect(gainNode);}catch(e){}
+        noiseGain&&noiseGain.gain.setTargetAtTime(.004,audioCtx.currentTime,.7);
+        setStatus('lock','◉ SIGNAL LOCK');
+      }).catch(()=>{
+        setStatus('err','✕ TAP SCREEN TO PLAY');
+        showToast('Tap the screen to enable audio');
+        screen.addEventListener('click',()=>{if(audioCtx.state==='suspended')audioCtx.resume();audioEl.play().then(()=>{noiseGain&&noiseGain.gain.setTargetAtTime(.004,audioCtx.currentTime,.7);setStatus('lock','◉ SIGNAL LOCK');}).catch(()=>{});},{once:true});
+      });
+    });
+    hlsObj.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal){setStatus('err','✕ STREAM ERROR');showToast('Stream unavailable');}});
+  } else if(audioEl.canPlayType('application/vnd.apple.mpegurl')){
+    audioEl.src=ch.url;audioEl.play().then(()=>{try{const src=audioCtx.createMediaElementSource(audioEl);src.connect(gainNode);}catch(e){}noiseGain&&noiseGain.gain.setTargetAtTime(.004,audioCtx.currentTime,.7);setStatus('lock','◉ SIGNAL LOCK');}).catch(()=>setStatus('err','✕ TAP TO PLAY'));
+  } else {setStatus('err','✕ HLS UNSUPPORTED');}
+}
+
+function playVideo(ch){stopAllMedia();vidFrame.src=`https://www.youtube.com/embed/${ch.ytId}?autoplay=1&rel=0&modestbranding=1`;vidWrap.classList.add('show');setStatus('lock','◉ SIGNAL LOCK');if(ch.notice){noticeBox.textContent=ch.notice;notice.classList.add('show');setTimeout(()=>notice.classList.remove('show'),7000);}}
+function playSDR(ch){stopAllMedia();sdrFrame.src=ch.url;sdrWrap.classList.add('show');setStatus('lock','◉ SDR ACTIVE');if(ch.notice){noticeBox.textContent=ch.notice;notice.classList.add('show');setTimeout(()=>notice.classList.remove('show'),9000);}}
+function playPi(){initAudio();if(audioCtx.state==='suspended')audioCtx.resume();stopAllMedia();startPi();}
+
+function directTune(ch){
+  clearTimeout(lockT);stopAllMedia();locked=ch;freq=ch.freq;
+  const pct=f2p(freq);needle.style.left=pct+'%';needle.style.color=ch.color||'var(--p)';
+  osdF.textContent=freq.toFixed(3)+' MHz';scFreqEl.style.color=ch.color||'var(--p)';
+  scFreqEl.textContent=freq.toFixed(1);scName.textContent=ch.name;scDesc.textContent=ch.desc||'';
+  scTag.textContent=ch.tag||'';scTag.style.cssText=(ch.tagStyle||'')+';';
+  scCh.textContent='CH '+String(CH.indexOf(ch)+1).padStart(2,'0');
+  sc.classList.add('show');tSig=1;osdB.textContent=ch.band;
+  pills.querySelectorAll('.pill').forEach((p,i)=>p.classList.toggle('tuned',visible[i]===ch));
+  lockT=setTimeout(()=>{
+    if(ch.type==='hls')       playHLS(ch);
+    else if(ch.type==='video') playVideo(ch);
+    else if(ch.type==='sdr')   playSDR(ch);
+    else if(ch.type==='pi')    playPi();
+  },300);
+}
+
+function setStatus(type,txt){osdS.className='osd-s '+(type||'off');osdS.textContent=txt;}
+
+// ── noise draw ──
+let imgData=null;
+function drawNoise(s){
+  const w=canvas.width,h=canvas.height;
+  if(!imgData||imgData.width!==w||imgData.height!==h)imgData=ctx2.createImageData(w,h);
+  const d=imgData.data,bw=Math.ceil(w/3),bh=Math.ceil(h/3),nb=new Uint8Array(bw*bh);
+  for(let i=0;i<nb.length;i++)nb[i]=Math.random()*255|0;
+  if(s>.05){for(let by=0;by<bh;by++){if(Math.random()>s*.85)continue;for(let bx=0;bx<bw;bx++){const pv=s>.7?((bx*5+by*3)%100>48?170+(Math.random()*85|0):(Math.random()*25|0)):nb[by*bw+bx];nb[by*bw+bx]=(pv*s+nb[by*bw+bx]*(1-s))|0;}}}
+  for(let py=0;py<h;py++){const by=Math.min((py/3)|0,bh-1);for(let px=0;px<w;px++){const v=nb[by*bw+Math.min((px/3)|0,bw-1)],i=(py*w+px)*4;if(s>.4){d[i]=v*.65|0;d[i+1]=v*.25|0;d[i+2]=v*.04|0;}else{d[i]=d[i+1]=d[i+2]=v;}d[i+3]=255;}}
+  const gc=Math.floor((1-s)*4);for(let g=0;g<gc;g++){const gy=Math.random()*h|0,gw=Math.random()*w*.5+w*.1|0,gx=Math.random()*(w-gw)|0,bri=Math.random()*255|0;for(let px=gx;px<gx+gw;px++){const i=(gy*w+px)*4;d[i]=d[i+1]=d[i+2]=bri;}}
+  ctx2.putImageData(imgData,0,0);
+}
+
+function startScan(){scanning=true;scanBtn.textContent='■ STOP';scanBtn.classList.add('scanning');stopAllMedia();locked=null;sc.classList.remove('show');}
+function stopScan(){scanning=false;scanBtn.textContent='⟳ SCAN';scanBtn.classList.remove('scanning');}
+
+function loop(){
+  if(!isOn)return;frameId=requestAnimationFrame(loop);
+  if(scanning){
+    freq+=.3*scanDir*(0.8+Math.random()*.4);
+    if(freq>=FMAX){freq=FMAX;scanDir=-1;}if(freq<=FMIN){freq=FMIN;scanDir=1;}
+    const hit=chanAt(freq);needle.style.left=f2p(freq)+'%';osdF.textContent=freq.toFixed(1)+' MHz';
+    tSig=hit?hit.str*.5:0;
+    if(hit&&hit.str>.9){stopScan();directTune(hit.ch);return;}
+    setStatus('','◌ SCANNING...');needle.style.color='var(--p)';
+  }
+  sig+=(tSig-sig)*.1;drawNoise(sig);bloom.classList.toggle('on',sig>.18);
+  rollY+=2.2;if(rollY>canvas.height)rollY=0;roll.style.top=rollY+'px';roll.style.opacity=sig<.4?(0.45*(1-sig)).toFixed(2):'0';
+  updMeter(sig);
+}
+
+function updClock(){const n=new Date();osdC.textContent=`${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`;}
+updClock();setInterval(updClock,15000);
+
+function powerOn(){isOn=true;powerBtn.classList.add('on');screen.classList.remove('off');screen.classList.add('powering');screen.addEventListener('animationend',()=>screen.classList.remove('powering'),{once:true});initAudio();if(audioCtx.state==='suspended')audioCtx.resume();if(frameId)cancelAnimationFrame(frameId);startScan();loop();}
+function powerOff(){isOn=false;stopScan();stopAllMedia();powerBtn.classList.remove('on');screen.classList.add('off');bloom.classList.remove('on');sc.classList.remove('show');if(frameId)cancelAnimationFrame(frameId);ctx2.fillStyle='#000';ctx2.fillRect(0,0,canvas.width,canvas.height);setStatus('off','OFF');updMeter(0);}
+
+powerBtn.addEventListener('click',()=>isOn?powerOff():powerOn());
+scanBtn.addEventListener('click',()=>{if(!isOn)return;if(scanning){stopScan();stopAllMedia();locked=null;sc.classList.remove('show');setStatus('off','◌ STANDBY');}else{stopAllMedia();locked=null;sc.classList.remove('show');startScan();}});
+muteBtn.addEventListener('click',()=>{if(!isOn)return;muted=!muted;muteBtn.textContent=muted?'♪ UNMUTE':'♪ MUTE';muteBtn.className='cbtn'+(muted?' muted':'');if(gainNode)gainNode.gain.setTargetAtTime(muted?0:vol,audioCtx.currentTime,.05);});
+tuner.addEventListener('click',e=>{if(!isOn||e.target.classList.contains('sdot'))return;const r=tuner.getBoundingClientRect(),pct=Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100));if(scanning)stopScan();stopAllMedia();locked=null;sc.classList.remove('show');freq=p2f(pct);needle.style.left=pct+'%';osdF.textContent=freq.toFixed(1)+' MHz';const hit=chanAt(freq);if(hit&&hit.str>.85)directTune(hit.ch);else setStatus('off','◌ STANDBY');});
+function setupDial(el,cb){let drag=false,ly=0,ang=0;const s=y=>{drag=true;ly=y;};const m=y=>{if(!drag)return;const dy=ly-y;ang+=dy*1.8;el.style.transform=`rotate(${ang}deg)`;ly=y;cb(dy);};const e_=()=>drag=false;el.addEventListener('mousedown',e=>{s(e.clientY);e.preventDefault();});window.addEventListener('mousemove',e=>m(e.clientY));window.addEventListener('mouseup',e_);el.addEventListener('touchstart',e=>{s(e.touches[0].clientY);e.preventDefault();},{passive:false});window.addEventListener('touchmove',e=>{if(drag)m(e.touches[0].clientY);});window.addEventListener('touchend',e_);}
+setupDial(document.getElementById('dialVol'),dy=>{if(!isOn)return;vol=Math.max(0,Math.min(1,vol+dy*.012));if(!muted&&gainNode)gainNode.gain.setTargetAtTime(vol,audioCtx.currentTime,.05);});
+window.addEventListener('keydown',e=>{
+  if(e.code==='Space'){e.preventDefault();if(isOn)scanBtn.click();else powerOn();}
+  if(!isOn)return;
+  const step=e.shiftKey?5:.5;
+  if(e.code==='ArrowRight'){if(scanning)stopScan();freq=Math.min(FMAX,freq+step);needle.style.left=f2p(freq)+'%';osdF.textContent=freq.toFixed(1)+' MHz';}
+  if(e.code==='ArrowLeft'){if(scanning)stopScan();freq=Math.max(FMIN,freq-step);needle.style.left=f2p(freq)+'%';osdF.textContent=freq.toFixed(1)+' MHz';}
+  if(e.code==='KeyM')muteBtn.click();
+  const bmap={'1':'ALL','2':'HORROR','3':'HAM','4':'WEATHER','5':'SCANNER','6':'WEIRD','7':'FILM'};
+  if(bmap[e.key]){const t=document.querySelector(`[data-band="${bmap[e.key]}"]`);if(t)t.click();}
+});
+let toastT;
+function showToast(msg){toast.textContent=msg;toast.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>toast.classList.remove('show'),5000);}
+powerOn();
+</script>
+</body>
+</html>
